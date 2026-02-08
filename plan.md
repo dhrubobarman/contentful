@@ -1,12 +1,12 @@
 # Content Platform — Implementation Plan
 
 ## Purpose
-Create a Next.js (TypeScript) content platform backed by MongoDB with authentication (BetterAuth or alternative) and organization-scoped role-based access control (super-admin, admin, editor, viewer). The system supports Organizations → Spaces → ContentTypes → Entries + Assets and references between entries.
+Create a Hono (TypeScript) backend for a content platform backed by MongoDB with authentication BetterAuth and organization-scoped role-based access control (super-admin, admin, editor, viewer). The system supports Organizations → Spaces → ContentTypes → Entries + Assets and references between entries.
 
 ## High-level milestones
 
-- Decide authentication provider and flow (BetterAuth recommended; confirm before implementing).
-- Scaffold Next.js + TypeScript project and add essential dependencies.
+- authentication provider and flow BetterAuth.
+- Scaffold Hono + TypeScript project and add essential dependencies.
 - Implement MongoDB connection and Mongoose models for domain objects.
 - Integrate authentication and sessions; implement RBAC checks scoped to organizations/spaces.
 - Build REST/Next API routes for organizations, spaces, content models, entries, assets, invites, and policies.
@@ -18,18 +18,18 @@ Create a Next.js (TypeScript) content platform backed by MongoDB with authentica
 ## Phased Plan (detailed)
 
 Phase 0 — Decision & scaffold
-- Confirm auth provider (BetterAuth vs Auth.js/Clerk). If no response, default to `betterauth`.
-- Run: `pnpm create next-app --ts`.
+- auth provider BetterAuth.
+- Run: `npm create hono@latest -- --template=cloudflare-workers` or initialize with `npm init hono`.
 
 Phase 1 — Core infra
-- Add dependencies: `mongoose`, `zod`, `multer`, `aws-sdk` (optional), `bcrypt`, `jsonwebtoken`, `betterauth` (SDK) or provider SDK, `swr` (frontend), `axios`.
+- Add dependencies: `hono`, `mongoose`, `zod`, `multer`, `aws-sdk` (optional), `bcrypt`, `jsonwebtoken`, `betterauth` (SDK) or provider SDK.
 - Add env vars and `.env.sample`.
 - Implement DB connector at `lib/mongodb.ts`.
 
 Phase 2 — Data models (Mongoose)
 Define models (documents + indexes):
 - `User`: name, email, passwordHash (if local), providerId, globalRoles (array - e.g., super-admin), organizations [{ orgId, role }], createdAt.
-- `Permissions`: 
+- `Permissions`: resource, create, read, update, delete
 - `Organization`: name, slug, owners (user refs), policies (object), createdAt.
 - `Space`: organizationRef, name, slug, description.
 - `ContentType`: spaceRef, name, slug, fields [{ id, name, type, validations }], displayField.
@@ -39,12 +39,12 @@ Define models (documents + indexes):
 - `Policy` (optional separate collection) or embedded in `Organization` to manage defaults and permission rules.
 
 Phase 3 — Auth & RBAC
-- Wire auth provider to Next.js API routes and session handling (use middleware for protected routes).
+- Wire auth provider to Hono middleware and session handling (use Hono middleware for protected routes).
 - Implement helper `lib/auth.ts` with functions: `requireAuth`, `getSessionUser`, `assertOrgRole(user, orgId, roles[])`.
 - Roles: `super-admin` (global), `admin` (org-scoped), `editor` (org-scoped), `viewer` (org-scoped).
 
 Phase 4 — API surface
-- API routes (next/api or app router endpoints):
+- API routes (Hono endpoints):
   - `POST /api/orgs` — create org (admin / super-admin)
   - `GET /api/orgs` — list orgs (scoped to user)
   - `GET /api/orgs/:orgId` — org detail
@@ -63,8 +63,8 @@ Phase 5 — Invite flow & policies
 - Accepting invite creates/updates `User` and assigns org-scoped role.
 - Policy management endpoints for org admins: CRUD policies stored on `Organization.policies`.
 
-Phase 6 — UI
-- Minimal pages/components:
+Phase 6 — Frontend (separate client)
+- Build a separate frontend (React, Vue, or similar) that consumes the Hono API:
   - Authentication (sign-in / sign-up / oauth callbacks)
   - Dashboard (list organizations & spaces)
   - Organization settings (members, invites, policies)
@@ -77,12 +77,10 @@ Phase 7 — Seed & tests
 - Seed a `super-admin` user via script and sample org/space/content model.
 - Add basic tests for API routes and RBAC helpers.
 
-## Environment variables (suggested)
+## Environment variables 
 - `MONGODB_URI` — MongoDB connection string
-- `NEXTAUTH_URL` or `APP_URL` — app base URL
 - `JWT_SECRET` — signing key if using JWT sessions
-- `BETTERAUTH_API_KEY` — if using BetterAuth
-- `S3_BUCKET`, `S3_REGION`, `S3_KEY`, `S3_SECRET` — if using S3
+- `S3_BUCKET`, `S3_REGION`, `S3_KEY`, `S3_SECRET` 
 
 ## Development commands (example)
 Install deps and run dev server:
